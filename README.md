@@ -95,7 +95,7 @@ When KatoyOS boots for the first time:
 
 - **`katoy-welcome`** (`/usr/bin/katoy-welcome`): PyQt6 setup wizard running on session startup until completed, styled with `katoy-win11.qss`.
 - **`katoy-helper`** (`/usr/lib/katoyos/helper`): Privileged bash script invoked via Polkit (`pkexec`) for secure timezone, keyboard, Wi-Fi country, and password configuration.
-- **`katoy-browser`** (`/usr/bin/katoy-browser`): Simple and responsive web browser with DuckDuckGo search fallback and Windows 11 tool styling, delegating to Falkon if `python3-pyqt6.qtwebengine` is absent.
+- **`katoy-browser`** (`/usr/bin/katoy-browser`): Uses PyQt6 WebEngine for embedded browsing; without QtWebEngine it executes Falkon or exits with an install hint. The internal `QTextBrowser` fallback is currently unreachable.
 - **`katoy-powerwatch`** (`/usr/bin/katoy-powerwatch`): Background daemon polling firmware throttling bits and notifying the user if power supply voltage drops or temperature limits are reached.
 - **`katoy-update`** (`/usr/bin/katoy-update`): Graphical menu tool launching system package upgrade in `qterminal`.
 
@@ -178,9 +178,9 @@ katoyos/
     │   └── files/
     │       ├── lxqt-theme/                      # katoy-win11 QSS stylesheets (panel, runner, notification)
     │       ├── openbox-theme/                   # Katoy-Win11 themerc and XBM caption buttons
-    │       ├── 50-katoy.conf                       # LightDM seat and LXQt session settings
-│       ├── session.conf                        # LXQt session configuration
-│       ├── 60-katoy-fonts.conf                 # Inter and Segoe UI fontconfig aliasing
+    │       ├── 50-katoy.conf                   # LightDM seat and LXQt session settings
+    │       ├── session.conf                    # LXQt session configuration
+    │       ├── 60-katoy-fonts.conf             # Inter and Segoe UI fontconfig aliasing
     │       ├── greeter.conf                     # LightDM GTK greeter styling
     │       ├── gtk-settings.ini                 # GTK3 dark theme & DMZ-White cursor settings
     │       ├── lxqt.conf                        # LXQt theme, icon theme, and Qt dark palette
@@ -188,20 +188,20 @@ katoyos/
     │       └── pcmanfm-settings.conf             # PCManFM-Qt desktop wallpaper & colors
     ├── 03-tools/                                # Built-in utilities, policies, and launchers
     │   └── files/
-    │       ├── katoy-browser                       # WebEngine browser; execs Falkon if WebEngine is absent
-│       ├── katoy-browser.desktop               # Browser application launcher
-    │       ├── katoy-welcome                       # 5-page setup wizard with progress tracking
-│       ├── katoy-welcome.desktop               # Welcome wizard application launcher
-│       ├── katoy-welcome-autostart.desktop     # First-session wizard autostart
+    │       ├── katoy-browser                   # WebEngine browser; execs Falkon if WebEngine is absent
+    │       ├── katoy-browser.desktop           # Browser application launcher
+    │       ├── katoy-welcome                   # 5-page setup wizard with progress tracking
+    │       ├── katoy-welcome.desktop           # Welcome wizard application launcher
+    │       ├── katoy-welcome-autostart.desktop # First-session wizard autostart
     │       ├── katoy-helper                     # Privileged system settings backend
     │       ├── katoy-powerwatch                 # Hardware under-voltage & throttling watchdog
-    │       ├── katoy-update                        # Graphical system updater launcher
-│       ├── katoy-update.desktop                # Updater application launcher
-│       ├── katoy-powerwatch.desktop             # PowerWatch autostart launcher
-│       ├── katoy-noblank.desktop                # Disable screen blanking autostart
-    │       ├── os.katoy.helper.policy              # Polkit privilege separation policy
+    │       ├── katoy-update                    # Graphical system updater launcher
+    │       ├── katoy-update.desktop            # Updater application launcher
+    │       ├── katoy-powerwatch.desktop        # PowerWatch autostart launcher
+    │       ├── katoy-noblank.desktop           # Disable screen blanking autostart
+    │       ├── os.katoy.helper.policy          # Polkit privilege separation policy
     │       └── win11/                           # Shared Windows 11 QSS stylesheet and icons
-    └── 04-pi3/                                     # config.txt (fake-KMS), cmdline.txt, volatile journald, kernel pruning
+    └── 04-pi3/                                 # config.txt (fake-KMS), cmdline.txt, volatile journald, kernel pruning
 ```
 
 ---

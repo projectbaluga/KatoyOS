@@ -1,6 +1,6 @@
 #!/bin/bash -e
 R="${ROOTFS_DIR}"
-
+ 
 # config.txt ends with [cm4]/[pi5] sections, so open [all] before adding our lines.
 CFG="$R/boot/firmware/config.txt"
 [ -f "$CFG" ] || CFG="$R/boot/config.txt"
@@ -33,6 +33,19 @@ cat > "$R/etc/systemd/journald.conf.d/katoy.conf" <<JD
 Storage=volatile
 RuntimeMaxUse=32M
 JD
+
+# Ensure Raspberry Pi OS's zram-backed swap service is installed and enabled.
+on_chroot << 'CHEOF'
+if ! dpkg-query -W -f='${Status}' rpi-swap 2>/dev/null | grep -q 'install ok installed'; then
+    apt-get install -y --no-install-recommends rpi-swap
+fi
+
+if ! systemctl list-unit-files rpi-swap.service --no-legend | grep -q '^rpi-swap.service'; then
+    echo "ERROR: rpi-swap.service is not provided by the installed rpi-swap package" >&2
+    exit 1
+fi
+systemctl enable rpi-swap.service
+CHEOF
 
 # Pi 3B boots kernel7.img; the Pi 1/Zero (v6) and 64-bit (v8) kernels are dead weight here.
 # Removal is skipped if apt would also remove anything that is not a kernel package.

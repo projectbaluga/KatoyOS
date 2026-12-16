@@ -195,4 +195,50 @@ done
 python3 -m py_compile "$REPO_ROOT/stage-katoy/03-tools/files/katoy-welcome" "$REPO_ROOT/stage-katoy/03-tools/files/katoy-browser" \
     || { echo "FAIL: Python tools do not compile"; exit 1; }
 
+# 8. Unit test katoy-powerwatch bitmask decoding and non-spam transitions
+(
+    NOTIFS=""
+    notify-send() {
+        NOTIFS="${NOTIFS}${NOTIFS:+$'\n'}$5"
+    }
+    # shellcheck source=/dev/null
+    source "$REPO_ROOT/stage-katoy/03-tools/files/katoy-powerwatch"
+
+    # Clean state produces no notifications
+    check_throttled "0x0"
+    [ -z "$NOTIFS" ] || { echo "FAIL: powerwatch notified on 0x0: $NOTIFS"; exit 1; }
+
+    # Sticky under-voltage occurred (0x10000) fires once, not on repeat
+    check_throttled "0x10000"
+    [ "$NOTIFS" = "Power dip detected" ] || { echo "FAIL: expected 'Power dip detected' on 0x10000, got: $NOTIFS"; exit 1; }
+    NOTIFS=""
+    check_throttled "0x10000"
+    [ -z "$NOTIFS" ] || { echo "FAIL: powerwatch spammed on repeated 0x10000: $NOTIFS"; exit 1; }
+
+    # Live under-voltage (0x1) fires once, not on repeat
+    check_throttled "0x10001"
+    [ "$NOTIFS" = "Weak power supply" ] || { echo "FAIL: expected 'Weak power supply' on 0x10001, got: $NOTIFS"; exit 1; }
+    NOTIFS=""
+    check_throttled "0x10001"
+    [ -z "$NOTIFS" ] || { echo "FAIL: powerwatch spammed on repeated 0x10001: $NOTIFS"; exit 1; }
+
+    # Active throttling (0x4) fires 'Running hot' once
+    check_throttled "0x4"
+    [ "$NOTIFS" = "Running hot" ] || { echo "FAIL: expected 'Running hot' on 0x4, got: $NOTIFS"; exit 1; }
+    NOTIFS=""
+    check_throttled "0x8"
+    [ -z "$NOTIFS" ] || { echo "FAIL: powerwatch spammed while still hot on 0x8: $NOTIFS"; exit 1; }
+
+    # Sticky throttling occurred (bare hex 40000 without 0x) fires once after reset
+    uv_prev=0; uv_ever_prev=0; hot_prev=0; hot_ever_prev=0
+    check_throttled "40000"
+    [ "$NOTIFS" = "Thermal throttling occurred" ] || { echo "FAIL: expected 'Thermal throttling occurred' on 40000, got: $NOTIFS"; exit 1; }
+
+    # Invalid input returns non-zero without crashing
+    if check_throttled "not-hex"; then
+        echo "FAIL: powerwatch accepted invalid input"
+        exit 1
+    fi
+)
+
 echo "=== All test harness assertions PASSED successfully! ==="

@@ -6,17 +6,51 @@ val() {
 	elif command -v vcgencmd >/dev/null; then vcgencmd get_throttled | cut -d= -f2
 	else echo 0; fi
 }
-uv_prev=0; hot_prev=0
-while sleep 30; do
-	v=$(( $(val) )) || continue
-	uv=$(( v & 0x1 )); hot=$(( v & 0x8 ))
-	if [ "$uv" -ne 0 ] && [ "$uv_prev" -eq 0 ]; then
+
+uv_prev=0
+uv_ever_prev=0
+hot_prev=0
+hot_ever_prev=0
+
+check_throttled() {
+	local raw="$1"
+	local v uv_now uv_ever hot_now hot_ever
+	raw="${raw//[[:space:]]/}"
+	raw="${raw#0x}"
+	raw="${raw#0X}"
+	[[ "$raw" =~ ^[0-9a-fA-F]+$ ]] || return 1
+	v=$(( 16#$raw ))
+
+	uv_now=$(( v & 0x1 ))
+	uv_ever=$(( v & 0x10000 ))
+	hot_now=$(( v & (0x4 | 0x8) ))
+	hot_ever=$(( v & (0x40000 | 0x80000) ))
+
+	if [ "$uv_now" -ne 0 ] && [ "$uv_prev" -eq 0 ]; then
 		notify-send -u critical -i dialog-warning "Weak power supply" \
 			"Your Raspberry Pi isn't getting enough power. Use a good 5V 2.5A supply and a short cable."
+	elif [ "$uv_ever" -ne 0 ] && [ "$uv_ever_prev" -eq 0 ] && [ "$uv_prev" -eq 0 ]; then
+		notify-send -u critical -i dialog-warning "Power dip detected" \
+			"Your Raspberry Pi experienced under-voltage since boot. Use a good 5V 2.5A supply and a short cable."
 	fi
-	if [ "$hot" -ne 0 ] && [ "$hot_prev" -eq 0 ]; then
+
+	if [ "$hot_now" -ne 0 ] && [ "$hot_prev" -eq 0 ]; then
 		notify-send -u normal -i dialog-warning "Running hot" \
 			"The Pi is slowing down to cool off. A heatsink or better airflow will help."
+	elif [ "$hot_ever" -ne 0 ] && [ "$hot_ever_prev" -eq 0 ] && [ "$hot_prev" -eq 0 ]; then
+		notify-send -u normal -i dialog-warning "Thermal throttling occurred" \
+			"The Pi slowed down earlier to cool off. A heatsink or better airflow will help."
 	fi
-	uv_prev=$uv; hot_prev=$hot
-done
+
+	uv_prev=$uv_now
+	uv_ever_prev=$uv_ever
+	hot_prev=$hot_now
+	hot_ever_prev=$hot_ever
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+	while true; do
+		check_throttled "$(val)" || true
+		sleep 30
+	done
+fi

@@ -188,7 +188,7 @@ grep -Fq '/usr/lib/systemd/system-generators/rpi-swap-generator' "$PI3_STAGE" ||
 
 # 6. Assert new runtime packages exist in package list
 PKGS_FILE="$REPO_ROOT/stage-katoy/00-packages/00-packages-nr"
-for pkg in "dbus-x11" "accountsservice" "x11-xserver-utils" "unattended-upgrades" \\
+for pkg in "dbus-x11" "accountsservice" "x11-xserver-utils" "unattended-upgrades" \
             "blueman" "xarchiver" "screengrab" "qpdfview" "light-locker"; do
     if ! grep -q "^$pkg$" "$PKGS_FILE"; then
         echo "FAIL: Package $pkg missing from $PKGS_FILE"
@@ -210,8 +210,8 @@ done
 
 grep -q "^theme=katoy-win11" "$WORK_DIR/etc/xdg/lxqt/lxqt.conf" || { echo "FAIL: lxqt.conf does not select katoy-win11"; exit 1; }
 grep -q "^panelSize=48" "$WORK_DIR/etc/xdg/lxqt/panel.conf" || { echo "FAIL: panel.conf is not 48px"; exit 1; }
-grep -Fq 'apps\\4\\desktop=/usr/share/applications/screengrab.desktop' "$WORK_DIR/etc/xdg/lxqt/panel.conf" || { echo "FAIL: Screengrab is not pinned in quicklaunch"; exit 1; }
-grep -Fq 'apps\\size=4' "$WORK_DIR/etc/xdg/lxqt/panel.conf" || { echo "FAIL: quicklaunch app count is not 4"; exit 1; }
+grep -Fq 'apps\4\desktop=/usr/share/applications/screengrab.desktop' "$WORK_DIR/etc/xdg/lxqt/panel.conf" || { echo "FAIL: Screengrab is not pinned in quicklaunch"; exit 1; }
+grep -Fq 'apps\size=4' "$WORK_DIR/etc/xdg/lxqt/panel.conf" || { echo "FAIL: quicklaunch app count is not 4"; exit 1; }
 grep -q "<name>Katoy-Win11</name>" "$WORK_DIR/etc/xdg/openbox/rc.xml" || { echo "FAIL: Openbox theme not selected in rc.xml"; exit 1; }
 grep -q "DMZ-White" "$WORK_DIR/usr/share/icons/default/index.theme" || { echo "FAIL: default cursor theme not set"; exit 1; }
 

@@ -99,7 +99,7 @@ When KatoyOS boots for the first time:
 - **`katoy-welcome`** (`/usr/bin/katoy-welcome`): PyQt6 setup wizard running on session startup until completed, styled with `katoy-win11.qss`.
 - **`katoy-control-center`** (`/usr/bin/katoy-control-center`): PyQt6 post-install settings and Pi health application. Privileged operations go through `pkexec` and the validated helper; health data is read-only.
 - **`katoy-display-power`** (`/usr/bin/katoy-display-power`): Restores the user's screen-saver and DPMS timeout preferences from `~/.config/katoyos/display.conf` at desktop login.
-- **`katoy-helper`** (`/usr/lib/katoyos/helper`): Privileged bash script invoked via Polkit (`pkexec`) for secure timezone, keyboard, Wi-Fi country, and password configuration.
+- **`katoy-helper`** (`/usr/lib/katoyos/helper`): Privileged bash script invoked via Polkit (`pkexec`) for secure timezone, keyboard, Wi-Fi country, password, and SSH service configuration.
 - **`katoy-browser`** (`/usr/bin/katoy-browser`): Uses PyQt6 WebEngine for embedded browsing; without QtWebEngine it executes Falkon or exits with an install hint. The internal `QTextBrowser` fallback is currently unreachable.
 - **`katoy-powerwatch`** (`/usr/bin/katoy-powerwatch`): Background daemon polling firmware throttling bits and notifying the user if power supply voltage drops or temperature limits are reached.
 - **`katoy-update`** (`/usr/bin/katoy-update`): Graphical menu tool launching system package upgrade in `qterminal`.

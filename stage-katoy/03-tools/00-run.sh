@@ -17,5 +17,6 @@ install -m 644 files/katoy-welcome-autostart.desktop "$R/etc/xdg/autostart/katoy
 install -m 644 files/katoy-powerwatch.desktop        "$R/etc/xdg/autostart/katoy-powerwatch.desktop"
 install -m 644 files/katoy-noblank.desktop           "$R/etc/xdg/autostart/katoy-noblank.desktop"
 # SSH is installed for the Control Center toggle but remains disabled by default.
-systemctl --root="$R" disable ssh.service ssh.socket 2>/dev/null || true
+systemctl --root="$R" disable ssh.service 2>/dev/null || true
+systemctl --root="$R" disable ssh.socket 2>/dev/null || true
 install -m 644 files/win11/katoy-win11.qss files/win11/check.svg files/win11/chevron-down.svg "$R/usr/share/katoyos/win11/"

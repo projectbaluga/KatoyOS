@@ -23,15 +23,18 @@ THROTTLED = Path("/sys/devices/platform/soc/soc:firmware/get_throttled")
 
 def run(command, stdin=None):
     try:
-        result = subprocess.run(command, input=stdin, text=True, capture_output=True, timeout=30)
+        result = subprocess.run(command, input=stdin, text=True, capture_output=True, timeout=120)
         return result.returncode == 0, (result.stderr or result.stdout).strip()
     except (OSError, subprocess.TimeoutExpired) as exc:
         return False, str(exc)
 
 
 def output(command):
-    ok, value = run(command)
-    return value if ok else ""
+    try:
+        result = subprocess.run(command, text=True, capture_output=True, timeout=15)
+        return result.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
 
 
 def helper(action, value=None, stdin=None):

@@ -231,6 +231,7 @@ python3 -m py_compile "$REPO_ROOT/stage-katoy/03-tools/files/katoy-welcome" "$RE
     [ -z "$NOTIFS" ] || { echo "FAIL: powerwatch spammed while still hot on 0x8: $NOTIFS"; exit 1; }
 
     # Sticky throttling occurred (bare hex 40000 without 0x) fires once after reset
+    # shellcheck disable=SC2034 # These globals are consumed by check_throttled() from the sourced powerwatch script.
     uv_prev=0; uv_ever_prev=0; hot_prev=0; hot_ever_prev=0
     check_throttled "40000"
     [ "$NOTIFS" = "Thermal throttling occurred" ] || { echo "FAIL: expected 'Thermal throttling occurred' on 40000, got: $NOTIFS"; exit 1; }

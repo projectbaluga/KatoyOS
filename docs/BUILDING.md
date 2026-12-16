@@ -59,6 +59,8 @@ To build KatoyOS, your host system must have:
 
 ## 4. Testing & Verification Tools
 
+- **Hardware verification checklist (Pi 3B):**
+  See [TESTING.md](TESTING.md) for the pre-release hardware verification checklist.
 - **Run sub-stage dry-run harness:**
   ```bash
   ./tools/test-stage.sh

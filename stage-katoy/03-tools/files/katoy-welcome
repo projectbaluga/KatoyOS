@@ -181,10 +181,15 @@ class Wizard(QWidget):
             if not ok:
                 errors.append(f"password: {msg}")
         if errors:
-            QMessageBox.warning(self, "Some settings were not applied", "\n".join(errors))
-        else:
-            DONE.parent.mkdir(parents=True, exist_ok=True)
-            DONE.touch()
+            QMessageBox.warning(
+                self,
+                "Some settings were not applied",
+                "The Welcome wizard will stay open so you can retry.\n\n" + "\n".join(errors),
+            )
+            return
+
+        DONE.parent.mkdir(parents=True, exist_ok=True)
+        DONE.touch()
         self.close()
 
     def closeEvent(self, e):

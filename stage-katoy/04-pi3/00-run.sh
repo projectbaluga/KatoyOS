@@ -1,6 +1,6 @@
 #!/bin/bash -e
 R="${ROOTFS_DIR}"
- 
+
 # config.txt ends with [cm4]/[pi5] sections, so open [all] before adding our lines.
 CFG="$R/boot/firmware/config.txt"
 [ -f "$CFG" ] || CFG="$R/boot/config.txt"
@@ -34,17 +34,24 @@ Storage=volatile
 RuntimeMaxUse=32M
 JD
 
-# Ensure Raspberry Pi OS's zram-backed swap service is installed and enabled.
+# Configure Raspberry Pi OS's zram-backed swap generator. rpi-swap does not
+# ship a dedicated rpi-swap.service: systemd runs its generator at boot and
+# the generated swap unit is pulled in by swap.target.
+install -d "$R/etc/rpi/swap.conf.d"
+cat > "$R/etc/rpi/swap.conf.d/10-katoyos.conf" <<'SWAP'
+[Main]
+Mechanism=zram+file
+SWAP
+
 on_chroot << 'CHEOF'
 if ! dpkg-query -W -f='${Status}' rpi-swap 2>/dev/null | grep -q 'install ok installed'; then
     apt-get install -y --no-install-recommends rpi-swap
 fi
 
-if ! systemctl list-unit-files rpi-swap.service --no-legend | grep -q '^rpi-swap.service'; then
-    echo "ERROR: rpi-swap.service is not provided by the installed rpi-swap package" >&2
+if [ ! -x /usr/lib/systemd/system-generators/rpi-swap-generator ]; then
+    echo "ERROR: rpi-swap package is installed but its systemd generator is missing" >&2
     exit 1
 fi
-systemctl enable rpi-swap.service
 CHEOF
 
 # Pi 3B boots kernel7.img; the Pi 1/Zero (v6) and 64-bit (v8) kernels are dead weight here.

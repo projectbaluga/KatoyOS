@@ -180,7 +180,9 @@ grep -qx 'unattended-upgrades' "$REPO_ROOT/stage-katoy/00-packages/00-packages-n
 PI3_STAGE="$REPO_ROOT/stage-katoy/04-pi3/00-run.sh"
 grep -Fq 'dpkg-query -W' "$PI3_STAGE" && grep -Fq 'rpi-swap 2>/dev/null' "$PI3_STAGE" || { echo "FAIL: Pi stage does not check rpi-swap installation"; exit 1; }
 grep -Fq 'apt-get install -y --no-install-recommends rpi-swap' "$PI3_STAGE" || { echo "FAIL: Pi stage does not install missing rpi-swap"; exit 1; }
-grep -Fq 'systemctl enable rpi-swap.service' "$PI3_STAGE" || { echo "FAIL: Pi stage does not enable rpi-swap.service"; exit 1; }
+[ -f "$WORK_DIR/etc/rpi/swap.conf.d/10-katoyos.conf" ] || { echo "FAIL: rpi-swap configuration missing"; exit 1; }
+grep -Fq 'Mechanism=zram+file' "$WORK_DIR/etc/rpi/swap.conf.d/10-katoyos.conf" || { echo "FAIL: rpi-swap is not configured for zram"; exit 1; }
+grep -Fq '/usr/lib/systemd/system-generators/rpi-swap-generator' "$PI3_STAGE" || { echo "FAIL: Pi stage does not verify the rpi-swap systemd generator"; exit 1; }
 [ -f "$WORK_DIR/usr/share/backgrounds/katoyos/default.png" ] || { echo "FAIL: wallpaper missing"; exit 1; }
 [ -f "$WORK_DIR/usr/share/icons/hicolor/scalable/apps/katoyos.svg" ] || { echo "FAIL: katoyos.svg missing"; exit 1; }
 

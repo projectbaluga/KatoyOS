@@ -17,7 +17,7 @@ jobs:
       - name: Install validation tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y shellcheck desktop-file-utils python3-pillow
+          sudo apt-get install -y shellcheck desktop-file-utils python3-pillow python3-pyqt6
 
       - name: Bash syntax check
         run: |
@@ -47,6 +47,10 @@ jobs:
           for f in stage-katoy/03-tools/files/*.desktop; do
             desktop-file-validate "$f"
           done
+
+      - name: Run browser URL regression tests
+        run: |
+          python3 -m unittest discover -s tests -v
 
       - name: Run stage dry-run harness
         run: |

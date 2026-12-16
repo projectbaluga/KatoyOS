@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Simple web browser for KatoyOS with search fallback and basic internet browsing."""
+import html
 import os
 import re
+import threading
 import shutil
 import subprocess
 import sys
@@ -49,43 +51,76 @@ def find_system_browser():
 
 
 class PageLoaderThread(QThread):
-    finished_page = pyqtSignal(str, str)
+    finished_page = pyqtSignal(str, str, bool)
 
     def __init__(self, url):
         super().__init__()
         self.url = url
+        self._cancelled = threading.Event()
+        self._response_lock = threading.Lock()
+        self._response = None
+
+    def cancel(self):
+        """Request cancellation and close an active response to unblock reads."""
+        self._cancelled.set()
+        with self._response_lock:
+            response = self._response
+        if response is not None:
+            try:
+                response.close()
+            except OSError:
+                pass
+
+    @property
+    def is_cancelled(self):
+        return self._cancelled.is_set()
 
     def run(self):
         try:
+            if self.is_cancelled:
+                return
+
             parsed = urllib.parse.urlparse(self.url)
             if parsed.scheme == "file":
-                filepath = Path(parsed.path)
+                filepath = Path(urllib.request.url2pathname(parsed.path))
                 if filepath.exists():
                     content = filepath.read_text(errors="ignore")
-                    self.finished_page.emit(self.url, content)
+                    if not self.is_cancelled:
+                        self.finished_page.emit(self.url, content, True)
                     return
-                raise FileNotFoundError(f"File not found: {parsed.path}")
+                raise FileNotFoundError(f"File not found: {filepath}")
 
             req = urllib.request.Request(
                 self.url,
                 headers={"User-Agent": "Mozilla/5.0 (X11; Linux armv7l) AppleWebKit/537.36 KatoyBrowser/1.0"}
             )
             with urllib.request.urlopen(req, timeout=12) as resp:
-                final_url = resp.geturl()
-                charset = resp.headers.get_content_charset() or "utf-8"
-                content = resp.read().decode(charset, errors="ignore")
-                self.finished_page.emit(final_url, content)
+                with self._response_lock:
+                    if self.is_cancelled:
+                        return
+                    self._response = resp
+                try:
+                    final_url = resp.geturl()
+                    charset = resp.headers.get_content_charset() or "utf-8"
+                    content = resp.read().decode(charset, errors="ignore")
+                finally:
+                    with self._response_lock:
+                        self._response = None
+                if not self.is_cancelled:
+                    self.finished_page.emit(final_url, content, True)
         except Exception as e:
+            if self.is_cancelled:
+                return
             err_html = f"""
             <div style="font-family: sans-serif; padding: 40px; color: #ffffff; background: #202020;">
                 <h2 style="color: #60cdff; margin-bottom: 12px;">Failed to load page</h2>
-                <p style="color: #c5c5c5;"><b>URL:</b> {self.url}</p>
-                <p style="color: #ef4444;"><b>Error:</b> {e}</p>
+                <p style="color: #c5c5c5;"><b>URL:</b> {html.escape(self.url, quote=True)}</p>
+                <p style="color: #ef4444;"><b>Error:</b> {html.escape(str(e), quote=True)}</p>
                 <hr style="border: 0; border-top: 1px solid #3a3a3a; margin: 20px 0;"/>
                 <p><a href="https://duckduckgo.com/html/" style="color: #60cdff; text-decoration: none;">&larr; Return to Search</a></p>
             </div>
             """
-            self.finished_page.emit(self.url, err_html)
+            self.finished_page.emit(self.url, err_html, False)
 
 
 class FallbackWebView(QTextBrowser):
@@ -102,6 +137,7 @@ class FallbackWebView(QTextBrowser):
         self._history_idx = -1
         self._current_url = ""
         self._worker = None
+        self._workers = set()
 
     def on_anchor_clicked(self, qurl):
         url_str = qurl.toString()
@@ -126,17 +162,26 @@ class FallbackWebView(QTextBrowser):
         self.loadStarted.emit()
         self.setHtml(f"<div style='font-family: sans-serif; color: #9d9d9d; padding: 30px;'>Loading {url_str}...</div>")
         if self._worker and self._worker.isRunning():
-            self._worker.terminate()
-            self._worker.wait()
-        self._worker = PageLoaderThread(url_str)
-        self._worker.finished_page.connect(self.on_page_loaded)
-        self._worker.start()
+            self._worker.cancel()
 
-    def on_page_loaded(self, final_url, html):
+        worker = PageLoaderThread(url_str)
+        self._worker = worker
+        self._workers.add(worker)
+        worker.finished_page.connect(
+            lambda final_url, page_html, success, source=worker:
+                self.on_page_loaded(source, final_url, page_html, success)
+        )
+        worker.finished.connect(lambda source=worker: self._workers.discard(source))
+        worker.start()
+
+    def on_page_loaded(self, worker, final_url, page_html, success):
+        # A cancelled or superseded request must never overwrite the latest page.
+        if worker is not self._worker or worker.is_cancelled:
+            return
         self._current_url = final_url
         self.urlChanged.emit(QUrl(final_url))
-        self.setHtml(html)
-        self.loadFinished.emit(True)
+        self.setHtml(page_html)
+        self.loadFinished.emit(success)
 
     def back(self):
         if self._history_idx > 0:
@@ -241,8 +286,13 @@ class BrowserWindow(QMainWindow):
         if value.startswith("localhost") or value.startswith("127.0.0.1"):
             return "http://" + value
 
-        if value.startswith("/") or value.startswith("file:"):
-            return "file://" + os.path.abspath(value.removeprefix("file://"))
+        if value.startswith("file:"):
+            parsed = urllib.parse.urlparse(value)
+            path = urllib.request.url2pathname(parsed.path)
+            return Path(path).expanduser().resolve().as_uri()
+
+        if value.startswith("/"):
+            return Path(value).expanduser().resolve().as_uri()
 
         # Check if text looks like a domain name (no whitespace, valid TLD / host pattern)
         if not re.search(r"\s", value):
@@ -276,6 +326,15 @@ class BrowserWindow(QMainWindow):
 
 
 if __name__ == "__main__":
+    if not HAS_WEBENGINE:
+        falkon = shutil.which("falkon")
+        if not falkon:
+            raise SystemExit(
+                "Katoy Browser needs QtWebEngine or Falkon. "
+                "Install Falkon with: sudo apt install falkon"
+            )
+        os.execvp(falkon, [falkon, *sys.argv[1:]])
+
     app = QApplication(sys.argv)
     if STYLE.exists():
         app.setStyleSheet(STYLE.read_text())

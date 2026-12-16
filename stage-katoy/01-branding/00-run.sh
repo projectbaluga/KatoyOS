@@ -7,6 +7,7 @@ install -m 644 files/wallpaper.png     "${ROOTFS_DIR}/usr/share/backgrounds/kato
 install -d "${ROOTFS_DIR}/usr/share/icons/hicolor/256x256/apps" "${ROOTFS_DIR}/usr/share/icons/hicolor/64x64/apps"
 install -m 644 files/katoyos-256.png   "${ROOTFS_DIR}/usr/share/icons/hicolor/256x256/apps/katoyos.png"
 install -m 644 files/katoyos-64.png    "${ROOTFS_DIR}/usr/share/icons/hicolor/64x64/apps/katoyos.png"
+install -m 644 files/katoyos.svg       "${ROOTFS_DIR}/usr/share/icons/hicolor/scalable/apps/katoyos.svg"
 install -m 644 files/katoyos-256.png   "${ROOTFS_DIR}/usr/share/pixmaps/katoyos.png"
 install -m 644 files/plymouth-splash.png "${ROOTFS_DIR}/usr/share/plymouth/themes/katoyos/splash.png"
 install -m 644 files/plymouth/katoyos.plymouth "${ROOTFS_DIR}/usr/share/plymouth/themes/katoyos/"

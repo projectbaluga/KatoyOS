@@ -19,6 +19,12 @@ lxqt-runner
 pcmanfm-qt
 qterminal
 nm-tray
+# desktop essentials
+blueman
+xarchiver
+screengrab
+qpdfview
+light-locker
 # system services
 network-manager
 polkitd

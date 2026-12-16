@@ -158,6 +158,7 @@ fi
 [ -x "$WORK_DIR/usr/lib/katoyos/helper" ] || { echo "FAIL: katoy-helper missing or not executable"; exit 1; }
 [ -f "$WORK_DIR/etc/xdg/autostart/katoy-noblank.desktop" ] || { echo "FAIL: katoy-noblank.desktop missing"; exit 1; }
 [ -f "$WORK_DIR/usr/share/backgrounds/katoyos/default.png" ] || { echo "FAIL: wallpaper missing"; exit 1; }
+[ -f "$WORK_DIR/usr/share/icons/hicolor/scalable/apps/katoyos.svg" ] || { echo "FAIL: katoyos.svg missing"; exit 1; }
 
 # 6. Assert new runtime packages exist in package list
 PKGS_FILE="$REPO_ROOT/stage-katoy/00-packages/00-packages-nr"

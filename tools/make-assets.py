@@ -19,13 +19,12 @@ DEST_DIR = ROOT / "stage-katoy/01-branding/files"
 def make_bloom(w, h):
     """Soft layered petals on a deep-blue gradient, in the spirit of the Windows 11 look."""
     top, bottom = (3, 14, 38), (6, 40, 98)
-    base = Image.new("RGB", (w, h))
-    px = base.load()
-    for y in range(h):
-        t = y / (h - 1)
-        row = tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3))
-        for x in range(w):
-            px[x, y] = row
+    strip = Image.new("RGB", (1, h))
+    strip.putdata([
+        tuple(int(top[i] + (bottom[i] - top[i]) * (y / (h - 1))) for i in range(3))
+        for y in range(h)
+    ])
+    base = strip.resize((w, h), Image.Resampling.NEAREST)
 
     cx, cy = int(w * 0.5), int(h * 0.56)
     petal_len, petal_w = int(h * 0.50), int(h * 0.11)

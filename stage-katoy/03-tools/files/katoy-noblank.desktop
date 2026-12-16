@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=KatoyOS Disable Screen Blanking
-Exec=sh -c "xset s off -dpms s noblank"
+Name=KatoyOS Display Power Management
+Comment=Enable a 10-minute screen saver and staged display power saving
+Exec=sh -c "xset s 600 dpms 900 1200 1500"
 NoDisplay=true
 X-LXQt-Need-Tray=false

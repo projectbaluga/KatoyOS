@@ -1,0 +1,54 @@
+name: CI Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install validation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck desktop-file-utils python3-pillow
+
+      - name: Bash syntax check
+        run: |
+          bash -n build.sh tools/*.sh stage-katoy/prerun.sh stage-katoy/*/*.sh \
+            stage-katoy/03-tools/files/katoy-helper \
+            stage-katoy/03-tools/files/katoy-powerwatch \
+            stage-katoy/03-tools/files/katoy-update
+
+      - name: ShellCheck
+        run: |
+          shellcheck -S warning build.sh tools/*.sh \
+            stage-katoy/03-tools/files/katoy-helper \
+            stage-katoy/03-tools/files/katoy-powerwatch \
+            stage-katoy/03-tools/files/katoy-update
+          shellcheck -S warning -e SC2154 stage-katoy/prerun.sh stage-katoy/*/*.sh
+
+      - name: Python syntax check
+        run: |
+          python3 -m py_compile \
+            stage-katoy/03-tools/files/katoy-welcome \
+            stage-katoy/03-tools/files/katoy-browser \
+            tools/make-assets.py \
+            tools/make-ui-previews.py
+
+      - name: Validate desktop entries
+        run: |
+          for f in stage-katoy/03-tools/files/*.desktop; do
+            desktop-file-validate "$f"
+          done
+
+      - name: Run stage dry-run harness
+        run: |
+          chmod +x tools/test-stage.sh stage-katoy/*/*.sh
+          ./tools/test-stage.sh

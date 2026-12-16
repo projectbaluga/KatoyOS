@@ -33,7 +33,6 @@ jobs:
             stage-katoy/03-tools/files/katoy-helper \
             stage-katoy/03-tools/files/katoy-powerwatch \
             stage-katoy/03-tools/files/katoy-update \
-            stage-katoy/03-tools/files/katoy-display-power \
             stage-katoy/03-tools/files/katoy-display-power
           shellcheck -S warning -e SC2154 stage-katoy/prerun.sh stage-katoy/*/*.sh
 

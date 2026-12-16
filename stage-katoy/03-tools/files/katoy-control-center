@@ -226,8 +226,8 @@ class ControlCenter(QWidget):
     def apply_system(self):
         password = self.password1.text()
         if password or self.password2.text():
-            if password != self.password2.text() or len(password) < 8:
-                QMessageBox.warning(self, "Password", "Passwords must match and be at least 8 characters.")
+            if password != self.password2.text():
+                QMessageBox.warning(self, "Password", "The passwords do not match.")
                 return
         changes = (
             ("set-timezone", self.timezone.currentData()),

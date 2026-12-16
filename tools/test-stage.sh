@@ -185,7 +185,7 @@ grep -Fq '/usr/lib/systemd/system-generators/rpi-swap-generator' "$PI3_STAGE" ||
 
 # 6. Assert new runtime packages exist in package list
 PKGS_FILE="$REPO_ROOT/stage-katoy/00-packages/00-packages-nr"
-for pkg in "dbus-x11" "accountsservice" "x11-xserver-utils" "unattended-upgrades" \
+for pkg in "dbus-x11" "accountsservice" "x11-xserver-utils" "unattended-upgrades" "openssh-server" \
             "blueman" "xarchiver" "screengrab" "qpdfview" "light-locker"; do
     if ! grep -q "^$pkg$" "$PKGS_FILE"; then
         echo "FAIL: Package $pkg missing from $PKGS_FILE"

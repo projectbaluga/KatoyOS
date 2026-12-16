@@ -1,7 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=KatoyOS Display Power Settings
-Comment=Restore user-configured screen blanking and DPMS timeouts
-Exec=/usr/bin/katoy-display-power
-NoDisplay=true
-X-LXQt-Need-Tray=false

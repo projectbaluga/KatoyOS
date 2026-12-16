@@ -164,10 +164,9 @@ fi
 [ -x "$WORK_DIR/usr/bin/katoy-control-center" ] || { echo "FAIL: katoy-control-center missing or not executable"; exit 1; }
 [ -x "$WORK_DIR/usr/bin/katoy-display-power" ] || { echo "FAIL: katoy-display-power missing or not executable"; exit 1; }
 [ -f "$WORK_DIR/usr/share/applications/katoy-control-center.desktop" ] || { echo "FAIL: Control Center launcher missing"; exit 1; }
-[ -f "$WORK_DIR/etc/xdg/autostart/katoy-display-power.desktop" ] || { echo "FAIL: display power autostart entry missing"; exit 1; }
 grep -Fq 'set-ssh)' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-helper" || { echo "FAIL: helper has no set-ssh action"; exit 1; }
 grep -Fq 'systemctl enable --now ssh.service' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-helper" || { echo "FAIL: SSH enable action missing"; exit 1; }
-grep -Fq 'systemctl disable --now ssh.service' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-helper" || { echo "FAIL: SSH disable action missing"; exit 1; }
+grep -Fq 'systemctl disable --now ssh.service ssh.socket' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-helper" || { echo "FAIL: SSH disable action missing"; exit 1; }
 grep -Fq 'os.katoy.helper' "$REPO_ROOT/stage-katoy/03-tools/files/os.katoy.helper.policy" || { echo "FAIL: helper Polkit policy missing"; exit 1; }
 grep -Fq 'display.conf' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-display-power" || { echo "FAIL: display power script does not read user config"; exit 1; }
 grep -Fq 'xset dpms' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-display-power" || { echo "FAIL: display power script does not apply DPMS"; exit 1; }

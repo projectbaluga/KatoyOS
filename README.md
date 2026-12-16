@@ -199,7 +199,6 @@ katoyos/
 │       ├── katoy-control-center             # Post-install settings and Pi health GUI
 │       ├── katoy-control-center.desktop     # Control Center menu launcher
 │       ├── katoy-display-power              # User-configurable X11 blanking / DPMS settings
-│       ├── katoy-display-power.desktop      # Display power autostart entry
     │       ├── katoy-welcome.desktop           # Welcome wizard application launcher
     │       ├── katoy-welcome-autostart.desktop # First-session wizard autostart
     │       ├── katoy-helper                     # Privileged system settings backend

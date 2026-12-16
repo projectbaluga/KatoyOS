@@ -19,7 +19,7 @@ This document records architectural, technical, and design choices made during t
 
 ## 4. Privilege Isolation (`/usr/lib/katoyos/helper` + Polkit)
 - **Decision:** Implement a minimal, strictly validated bash helper script executed via Polkit (`os.katoy.helper.policy`).
-- **Rationale:** Prevents running the entire Python/Qt GUI as root. The helper accepts specific parameters (timezone, wifi-country, keyboard, password) with strict regex and string validation, operating only on the calling user (`PKEXEC_UID`).
+- **Rationale:** Prevents running the entire Python/Qt GUI as root. The helper accepts specific parameters (timezone, Wi-Fi country, keyboard, password, and SSH on/off) with strict input validation, operating only on the calling user (`PKEXEC_UID`).
 
 ## 5. System Health Watchdog (`katoy-powerwatch`)
 - **Decision:** Poll `/sys/devices/platform/soc/soc:firmware/get_throttled` (fallback `vcgencmd get_throttled`) every 30s.

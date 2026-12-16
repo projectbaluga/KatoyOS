@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=KatoyOS Display Power Management
-Comment=Enable a 10-minute screen saver and staged display power saving
-Exec=sh -c "xset s 600 dpms 900 1200 1500"
+Comment=Restore user-configured screen blanking and DPMS timeouts
+Exec=/usr/bin/katoy-display-power
 NoDisplay=true
 X-LXQt-Need-Tray=false

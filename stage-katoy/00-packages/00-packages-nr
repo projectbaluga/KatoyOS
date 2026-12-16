@@ -26,6 +26,7 @@ screengrab
 qpdfview
 light-locker
 # system services
+openssh-server
 network-manager
 polkitd
 pkexec

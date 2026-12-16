@@ -1,5 +1,5 @@
 #!/bin/bash
-# Privileged helper for the Welcome app. Runs via pkexec; only ever touches the calling user.
+# Privileged helper for KatoyOS settings apps. Runs via pkexec; only ever touches the calling user.
 set -euo pipefail
 [ -n "${PKEXEC_UID:-}" ] || { echo "run via pkexec" >&2; exit 2; }
 USER_NAME="$(id -nu "$PKEXEC_UID")"
@@ -20,5 +20,12 @@ case "${1:-}" in
 		kb="${2:-}"
 		[[ "$kb" =~ ^[a-z0-9_]+$ ]] || { echo "bad layout" >&2; exit 1; }
 		localectl set-x11-keymap "$kb" ;;
+	set-ssh)
+		state="${2:-}"
+		case "$state" in
+			on) systemctl disable --now ssh.socket; systemctl enable --now ssh.service ;;
+			off) systemctl disable --now ssh.service ssh.socket ;;
+			*) echo "bad SSH state" >&2; exit 1 ;;
+		esac ;;
 	*) echo "unknown action" >&2; exit 2 ;;
 esac

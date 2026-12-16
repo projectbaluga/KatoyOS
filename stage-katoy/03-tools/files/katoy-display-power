@@ -1,0 +1,41 @@
+#!/bin/bash
+# Apply per-user X11 screen-saver and DPMS settings saved by Control Center.
+set -u
+config="${XDG_CONFIG_HOME:-$HOME/.config}/katoyos/display.conf"
+screen_saver=true
+blank_timeout=600
+dpms=true
+standby=900
+suspend=1200
+off=1500
+
+if [ -r "$config" ]; then
+    section=""
+    while IFS='=' read -r key value; do
+        key="${key//[[:space:]]/}"
+        value="${value//[[:space:]]/}"
+        [ "$key" = "[display]" ] && { section=display; continue; }
+        [ "$section" = display ] || continue
+        case "$key" in
+            screen_saver) [[ "$value" == true || "$value" == false ]] && screen_saver="$value" ;;
+            dpms) [[ "$value" == true || "$value" == false ]] && dpms="$value" ;;
+            blank_timeout|standby|suspend|off)
+                if [[ "$value" =~ ^[0-9]{1,5}$ ]] && [ "$value" -le 86400 ]; then
+                    printf -v "$key" '%s' "$value"
+                fi ;;
+        esac
+    done < "$config"
+fi
+
+if [ "$screen_saver" = true ]; then
+    xset s "$blank_timeout"
+else
+    xset s off
+fi
+
+if [ "$dpms" = true ]; then
+    xset +dpms
+    xset dpms "$standby" "$suspend" "$off"
+else
+    xset -dpms
+fi

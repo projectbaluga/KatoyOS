@@ -3,7 +3,7 @@
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
 <policyconfig>
   <action id="os.katoy.helper">
-    <description>Change KatoyOS system settings</description>
+    <description>Change KatoyOS system settings and services</description>
     <message>Authentication is required to change system settings</message>
     <defaults>
       <allow_any>no</allow_any>

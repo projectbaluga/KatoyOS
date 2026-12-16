@@ -49,11 +49,12 @@ KatoyOS delivers a responsive, zero-configuration out-of-the-box desktop experie
 - **Targeted Hardware Efficiency:** Tailored exclusively for Raspberry Pi 3 Model B (Broadcom BCM2837, 1 GB RAM, 2.4 GHz Wi-Fi, Bluetooth 4.1, Ethernet over USB 2.0). Idle desktop memory target is under ~400 MB RAM.
 - **Windows 11 Style Desktop:** LXQt on Openbox (X11) styled with a clean Windows 11 dark look: 48px taskbar (start button with KatoyOS logo, pinned apps, running apps with an accent underline, custom 12-hour clock over date), rounded menus and notifications, flat Openbox titlebars with thin glyphs and red close hover button, Papirus-Dark icons, Inter sans-serif typography, DMZ-White cursor, and an original blue bloom wallpaper. Built using solid colors so it requires no compositor, keeping GPU and CPU cycles free on the Pi 3B.
 - **Zero-Config First Boot & Guided Welcome Wizard (`katoy-welcome`):** Automatically boots into a graphical LXQt desktop as user `katoy` and presents a 5-page wizard (PyQt6) allowing users to easily configure timezones, Wi-Fi country code, keyboard layouts, and set new account passwords.
-- **Privilege Separation (`katoy-helper` + Polkit):** Administrative tasks configured in the Welcome wizard use a dedicated, strictly validated helper binary controlled by Polkit authorization policies (`os.katoy.helper`), avoiding the safety risks of running complex GUIs as root.
+- **Privilege Separation (`katoy-helper` + Polkit):** Administrative tasks configured in Welcome and Control Center use a dedicated, strictly validated helper binary controlled by Polkit authorization policies (`os.katoy.helper`), avoiding the safety risks of running complex GUIs as root.
+- **KatoyOS Control Center (`katoy-control-center`):** A PyQt6 settings hub styled with the shared Windows 11 QSS. It configures timezone, keyboard, Wi-Fi country, account password and SSH through `pkexec`/`katoy-helper`, reports CPU temperature, firmware throttling, RAM and zram health, and provides editable per-user screen-blanking and DPMS timeouts.
 - **Hardware Watchdog (`katoy-powerwatch`):** Actively monitors hardware status registers (`/sys/devices/platform/soc/soc:firmware/get_throttled`) to issue desktop notifications upon detecting power supply drops (under-voltage) or thermal throttling.
 - **Lightweight Web Browsing (`katoy-browser`):** Uses PyQt6 WebEngine when available. Without QtWebEngine, it launches Falkon via `exec` or exits with an installation hint if Falkon is unavailable. The internal `QTextBrowser` fallback implementation is currently unreachable.
 - **Desktop Essentials:** Includes Blueman for Bluetooth devices, Xarchiver for archive handling, Screengrab for screenshots (also pinned to the taskbar), qpdfview for PDFs, and Light Locker for session locking. Light Locker uses the existing X11 screen-saver activation for idle locking and locks across suspend/resume; the 10-minute screen-saver and staged DPMS timeouts remain the display power policy. These are lightweight native desktop utilities rather than a full productivity suite.
-- **HDMI & Display Reliability:** Configured with fake-KMS (`vc4-fkms-v3d`) and forced 1080p HDMI modes in `config.txt` to eliminate black screens and display sync issues on Raspberry Pi 3B hardware.
+- **HDMI & Display Reliability:** Uses full KMS (`vc4-kms-v3d`) and EDID mode negotiation by default, while retaining an opt-in `KATOY_USE_FKMS=1` compatibility path for fake-KMS and forced 1080p displays.
 - **SD-Card Resilience:** System logs configured to RAM-only (`Storage=volatile` with `32M` ceiling in `journald`), combined with zram compressed swap (`rpi-swap`), significantly reducing physical flash wear.
 - **Updates (`katoy-update`):** Includes a one-click graphical terminal updater. `unattended-upgrades` is a required package, with APT periodic package-list refreshes and unattended upgrades enabled by the system configuration.
 
@@ -96,7 +97,9 @@ When KatoyOS boots for the first time:
 ## Custom KatoyOS Tools
 
 - **`katoy-welcome`** (`/usr/bin/katoy-welcome`): PyQt6 setup wizard running on session startup until completed, styled with `katoy-win11.qss`.
-- **`katoy-helper`** (`/usr/lib/katoyos/helper`): Privileged bash script invoked via Polkit (`pkexec`) for secure timezone, keyboard, Wi-Fi country, and password configuration.
+- **`katoy-control-center`** (`/usr/bin/katoy-control-center`): PyQt6 post-install settings and Pi health application. Privileged operations go through `pkexec` and the validated helper; health data is read-only.
+- **`katoy-display-power`** (`/usr/bin/katoy-display-power`): Restores the user's screen-saver and DPMS timeout preferences from `~/.config/katoyos/display.conf` at desktop login.
+- **`katoy-helper`** (`/usr/lib/katoyos/helper`): Privileged bash script invoked via Polkit (`pkexec`) for secure timezone, keyboard, Wi-Fi country, password, and SSH service configuration.
 - **`katoy-browser`** (`/usr/bin/katoy-browser`): Uses PyQt6 WebEngine for embedded browsing; without QtWebEngine it executes Falkon or exits with an install hint. The internal `QTextBrowser` fallback is currently unreachable.
 - **`katoy-powerwatch`** (`/usr/bin/katoy-powerwatch`): Background daemon polling firmware throttling bits and notifying the user if power supply voltage drops or temperature limits are reached.
 - **`katoy-update`** (`/usr/bin/katoy-update`): Graphical menu tool launching system package upgrade in `qterminal`.
@@ -193,6 +196,9 @@ katoyos/
     │       ├── katoy-browser                   # WebEngine browser; execs Falkon if WebEngine is absent
     │       ├── katoy-browser.desktop           # Browser application launcher
     │       ├── katoy-welcome                   # 5-page setup wizard with progress tracking
+│       ├── katoy-control-center             # Post-install settings and Pi health GUI
+│       ├── katoy-control-center.desktop     # Control Center menu launcher
+│       ├── katoy-display-power              # User-configurable X11 blanking / DPMS settings
     │       ├── katoy-welcome.desktop           # Welcome wizard application launcher
     │       ├── katoy-welcome-autostart.desktop # First-session wizard autostart
     │       ├── katoy-helper                     # Privileged system settings backend

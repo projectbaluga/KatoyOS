@@ -96,31 +96,22 @@ done
 
 echo "=== Running Assertions ==="
 
-# 1. Assert config.txt replaces full-KMS with fake-KMS and includes forced HDMI settings
+# 1. Assert full-KMS + EDID defaults; legacy fake-KMS/1080p is opt-in.
 CFG="$WORK_DIR/boot/firmware/config.txt"
+PI3_STAGE="$REPO_ROOT/stage-katoy/04-pi3/00-run.sh"
 KMS_COUNT=$(grep -c "dtoverlay=vc4-kms-v3d" "$CFG" || true)
-if [ "$KMS_COUNT" -ne 0 ]; then
-    echo "FAIL: Expected 0 instances of vc4-kms-v3d in config.txt, found $KMS_COUNT"
-    exit 1
-fi
-
+[ "$KMS_COUNT" -eq 1 ] || { echo "FAIL: expected one full-KMS overlay, found $KMS_COUNT"; exit 1; }
 FKMS_COUNT=$(grep -c "dtoverlay=vc4-fkms-v3d" "$CFG" || true)
-if [ "$FKMS_COUNT" -ne 1 ]; then
-    echo "FAIL: Expected exactly 1 instance of vc4-fkms-v3d in config.txt, found $FKMS_COUNT"
+[ "$FKMS_COUNT" -eq 0 ] || { echo "FAIL: fake-KMS enabled by default"; exit 1; }
+grep -q "disable_splash=1" "$CFG" || { echo "FAIL: config.txt missing disable_splash=1"; exit 1; }
+grep -q "hdmi_force_hotplug=1" "$CFG" || { echo "FAIL: config.txt missing hdmi_force_hotplug=1"; exit 1; }
+if grep -Eq '^hdmi_(group|mode|drive)=' "$CFG"; then
+    echo "FAIL: forced HDMI mode is enabled by default"
     exit 1
 fi
-
-if ! grep -q "disable_splash=1" "$CFG"; then
-    echo "FAIL: config.txt missing disable_splash=1"
-    exit 1
-fi
-
-for hdmi_setting in "hdmi_force_hotplug=1" "hdmi_group=1" "hdmi_mode=16" "hdmi_drive=2"; do
-    if ! grep -q "$hdmi_setting" "$CFG"; then
-        echo "FAIL: config.txt missing $hdmi_setting"
-        exit 1
-    fi
-done
+grep -Fq 'KATOY_USE_FKMS=0' "$REPO_ROOT/config" || { echo "FAIL: config does not default to full KMS"; exit 1; }
+grep -Fq 'KATOY_USE_FKMS:-0' "$PI3_STAGE" || { echo "FAIL: Pi stage does not default fake-KMS off"; exit 1; }
+grep -Fq 'hdmi_group=1' "$PI3_STAGE" && grep -Fq 'hdmi_mode=16' "$PI3_STAGE" || { echo "FAIL: compatibility 1080p mode is missing"; exit 1; }
 
 # 2. Assert cmdline.txt is still one line and keeps ROOTDEV
 CMD="$WORK_DIR/boot/firmware/cmdline.txt"
@@ -161,13 +152,19 @@ fi
 
 # 5. Assert installed tools and files exist with correct modes
 [ -x "$WORK_DIR/usr/bin/katoy-welcome" ] || { echo "FAIL: katoy-welcome missing or not executable"; exit 1; }
+[ -x "$WORK_DIR/usr/bin/katoy-control-center" ] || { echo "FAIL: katoy-control-center missing or not executable"; exit 1; }
+[ -x "$WORK_DIR/usr/bin/katoy-display-power" ] || { echo "FAIL: katoy-display-power missing or not executable"; exit 1; }
+[ -f "$WORK_DIR/usr/share/applications/katoy-control-center.desktop" ] || { echo "FAIL: Control Center launcher missing"; exit 1; }
+grep -Fq 'set-ssh)' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-helper" || { echo "FAIL: helper has no set-ssh action"; exit 1; }
+grep -Fq 'systemctl disable --now ssh.socket' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-helper" || { echo "FAIL: SSH socket handling missing"; exit 1; }
+grep -Fq 'systemctl enable --now ssh.service' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-helper" || { echo "FAIL: SSH enable action missing"; exit 1; }
+grep -Fq 'systemctl disable --now ssh.service ssh.socket' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-helper" || { echo "FAIL: SSH disable action missing"; exit 1; }
+grep -Fq 'os.katoy.helper' "$REPO_ROOT/stage-katoy/03-tools/files/os.katoy.helper.policy" || { echo "FAIL: helper Polkit policy missing"; exit 1; }
+grep -Fq 'display.conf' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-display-power" || { echo "FAIL: display power script does not read user config"; exit 1; }
+grep -Fq 'xset dpms' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-display-power" || { echo "FAIL: display power script does not apply DPMS"; exit 1; }
 [ -x "$WORK_DIR/usr/lib/katoyos/helper" ] || { echo "FAIL: katoy-helper missing or not executable"; exit 1; }
 [ -f "$WORK_DIR/etc/xdg/autostart/katoy-noblank.desktop" ] || { echo "FAIL: katoy-noblank.desktop missing"; exit 1; }
-grep -Fq 'xset s 600 dpms 900 1200 1500' "$WORK_DIR/etc/xdg/autostart/katoy-noblank.desktop" || { echo "FAIL: screen saver / DPMS timeout is not configured"; exit 1; }
-if grep -Eq 'xset .*s off|-dpms|s noblank' "$WORK_DIR/etc/xdg/autostart/katoy-noblank.desktop"; then
-    echo "FAIL: screen blanking or DPMS is still being disabled"
-    exit 1
-fi
+grep -Fq 'Exec=/usr/bin/katoy-display-power' "$WORK_DIR/etc/xdg/autostart/katoy-noblank.desktop" || { echo "FAIL: display autostart does not load user preferences"; exit 1; }
 
 # 5a. Assert unattended-upgrades is installed and periodic updates are enabled.
 AUTO_UPGRADES="$WORK_DIR/etc/apt/apt.conf.d/20auto-upgrades"
@@ -188,7 +185,7 @@ grep -Fq '/usr/lib/systemd/system-generators/rpi-swap-generator' "$PI3_STAGE" ||
 
 # 6. Assert new runtime packages exist in package list
 PKGS_FILE="$REPO_ROOT/stage-katoy/00-packages/00-packages-nr"
-for pkg in "dbus-x11" "accountsservice" "x11-xserver-utils" "unattended-upgrades" \
+for pkg in "dbus-x11" "accountsservice" "x11-xserver-utils" "unattended-upgrades" "openssh-server" \
             "blueman" "xarchiver" "screengrab" "qpdfview" "light-locker"; do
     if ! grep -q "^$pkg$" "$PKGS_FILE"; then
         echo "FAIL: Package $pkg missing from $PKGS_FILE"
@@ -223,6 +220,7 @@ done
 
 # Python tools must compile
 python3 -m py_compile "$REPO_ROOT/stage-katoy/03-tools/files/katoy-welcome" "$REPO_ROOT/stage-katoy/03-tools/files/katoy-browser" \
+    "$REPO_ROOT/stage-katoy/03-tools/files/katoy-control-center" \
     || { echo "FAIL: Python tools do not compile"; exit 1; }
 
 # 8. Unit test katoy-powerwatch bitmask decoding and non-spam transitions

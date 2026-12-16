@@ -9,7 +9,7 @@ This document provides prerequisites, environment setup instructions, and troubl
 To build KatoyOS, your host system must have:
 - **Operating System:** Linux (Debian, Ubuntu, Fedora, Arch, etc.) or **WSL2** (Windows Subsystem for Linux).
 - **Disk Space:** At least **15 GB** free disk space.
-- **Tools:** `git`, `docker`, `bash`, `python3`, `python3-pil` (Pillow).
+- **Tools:** `git`, `docker`, `bash`, `python3`, `python3-pil` (Pillow), `qemu-user-static`, and `binfmt-support`.
 - **Permissions:** Ability to run `docker` (user added to `docker` group or `sudo` access).
 
 > **WSL2 Note:** If building under WSL2, **keep the repository inside the Linux root filesystem** (e.g. `/home/user/katoyos`), NOT under `/mnt/c/...`. File permissions and overlay mounts required by pi-gen Docker container will fail on NTFS mounts.
@@ -20,11 +20,13 @@ To build KatoyOS, your host system must have:
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/katoyos/katoyos.git
-   cd katoyos
+   git clone https://github.com/projectbaluga/KatoyOS.git
+   cd KatoyOS
    ```
 
-2. **Run the asset generator (optional, assets pre-generated):**
+2. **Regenerate branding assets only if needed:**
+
+   The brand source image and generated stage artwork are committed in the repository. `build.sh` does not run the asset generator. If you change `assets/katoyos-brand.png` and need to refresh the derived wallpaper, Plymouth splash, and icons, run:
    ```bash
    python3 tools/make-assets.py
    ```

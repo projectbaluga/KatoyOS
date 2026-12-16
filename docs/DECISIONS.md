@@ -23,7 +23,7 @@ This document records architectural, technical, and design choices made during t
 
 ## 5. System Health Watchdog (`katoy-powerwatch`)
 - **Decision:** Poll `/sys/devices/platform/soc/soc:firmware/get_throttled` (fallback `vcgencmd get_throttled`) every 30s.
-- **Rationale:** Detects under-voltage (bit 0x1) and soft thermal limiting (bit 0x8) and triggers desktop notifications via `notify-send` on state transitions, protecting hardware without continuous CPU overhead.
+- **Rationale:** Detects under-voltage (live bit `0x1`, sticky bit `0x10000`) and thermal throttling (live bits `0x4 | 0x8`, sticky bits `0x40000 | 0x80000`) and triggers desktop notifications via `notify-send` on state transitions, protecting hardware without continuous CPU overhead.
 
 ## 6. SD Card Wear Reduction
 - **Decision:** Configure systemd journald to `Storage=volatile` and `RuntimeMaxUse=32M`. Enable `rpi-swap` (zram swap).

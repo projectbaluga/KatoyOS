@@ -50,11 +50,11 @@ KatoyOS delivers a responsive, zero-configuration out-of-the-box desktop experie
 - **Windows 11 Style Desktop:** LXQt on Openbox (X11) styled with a clean Windows 11 dark look: 48px taskbar (start button with KatoyOS logo, pinned apps, running apps with an accent underline, custom 12-hour clock over date), rounded menus and notifications, flat Openbox titlebars with thin glyphs and red close hover button, Papirus-Dark icons, Inter sans-serif typography, DMZ-White cursor, and an original blue bloom wallpaper. Built using solid colors so it requires no compositor, keeping GPU and CPU cycles free on the Pi 3B.
 - **Zero-Config First Boot & Guided Welcome Wizard (`katoy-welcome`):** Automatically boots into a graphical LXQt desktop as user `katoy` and presents a 5-page wizard (PyQt6) allowing users to easily configure timezones, Wi-Fi country code, keyboard layouts, and set new account passwords.
 - **Privilege Separation (`katoy-helper` + Polkit):** Administrative tasks configured in the Welcome wizard use a dedicated, strictly validated helper binary controlled by Polkit authorization policies (`os.katoy.helper`), avoiding the safety risks of running complex GUIs as root.
-- **Hardware Watchdog (`katoy-powerwatch`):** Actively monitors hardware status registers (`/sys/devices/platform/soc/soc:firmware/get_throttled`) to issue desktop notifications upon detecting power supply drops (under-voltage) or soft thermal throttling.
-- **Lightweight Web Browsing (`katoy-browser`):** Built-in browser using PyQt6 WebEngine with search fallback, styled with Windows 11 controls, with transparent fallback to Falkon.
+- **Hardware Watchdog (`katoy-powerwatch`):** Actively monitors hardware status registers (`/sys/devices/platform/soc/soc:firmware/get_throttled`) to issue desktop notifications upon detecting power supply drops (under-voltage) or thermal throttling.
+- **Lightweight Web Browsing (`katoy-browser`):** Uses PyQt6 WebEngine when available. Without QtWebEngine, it launches Falkon via `exec` or exits with an installation hint if Falkon is unavailable. The internal `QTextBrowser` fallback implementation is currently unreachable.
 - **HDMI & Display Reliability:** Configured with fake-KMS (`vc4-fkms-v3d`) and forced 1080p HDMI modes in `config.txt` to eliminate black screens and display sync issues on Raspberry Pi 3B hardware.
 - **SD-Card Resilience:** System logs configured to RAM-only (`Storage=volatile` with `32M` ceiling in `journald`), combined with zram compressed swap (`rpi-swap`), significantly reducing physical flash wear.
-- **Seamless Updates (`katoy-update` & Unattended Security Updates):** Includes a one-click graphical terminal updater alongside `unattended-upgrades` pre-configured for automated security patches.
+- **Updates (`katoy-update`):** Includes a one-click graphical terminal updater. `unattended-upgrades` is attempted as a best-effort optional package install; KatoyOS does not currently provide custom unattended-upgrades configuration.
 
 ---
 
@@ -95,7 +95,7 @@ When KatoyOS boots for the first time:
 
 - **`katoy-welcome`** (`/usr/bin/katoy-welcome`): PyQt6 setup wizard running on session startup until completed, styled with `katoy-win11.qss`.
 - **`katoy-helper`** (`/usr/lib/katoyos/helper`): Privileged bash script invoked via Polkit (`pkexec`) for secure timezone, keyboard, Wi-Fi country, and password configuration.
-- **`katoy-browser`** (`/usr/bin/katoy-browser`): Simple and responsive web browser with DuckDuckGo search fallback and Windows 11 tool styling, delegating to Falkon if `python3-pyqt6.qtwebengine` is absent.
+- **`katoy-browser`** (`/usr/bin/katoy-browser`): Uses PyQt6 WebEngine for embedded browsing; without QtWebEngine it executes Falkon or exits with an install hint. The internal `QTextBrowser` fallback is currently unreachable.
 - **`katoy-powerwatch`** (`/usr/bin/katoy-powerwatch`): Background daemon polling firmware throttling bits and notifying the user if power supply voltage drops or temperature limits are reached.
 - **`katoy-update`** (`/usr/bin/katoy-update`): Graphical menu tool launching system package upgrade in `qterminal`.
 
@@ -116,15 +116,20 @@ Building KatoyOS produces a flashable `KatoyOS-*.img.xz` image from source using
 ./build.sh
 ```
 
-`build.sh` automatically:
+`build.sh` does not run the asset generator. The brand source image, preview images, and generated stage artwork are committed to the repository. If you intentionally change the source artwork and need to regenerate the derived branding files, run this manual prerequisite before building:
+
+```bash
+python3 tools/make-assets.py
+```
+
+The build script then:
 1. Clones the pinned `pi-gen` release tag (`2026-10-06-raspios-trixie-armhf`).
-2. Generates all derived brand assets from `assets/katoyos-brand.png` via `tools/make-assets.py` (including the Windows 11 style blue bloom wallpaper).
-3. Injects custom `stage-katoy` sub-stages (packages, branding, desktop, tools, Pi 3 tuning).
-4. Patches `pi-gen` inode density settings (`mke2fs -i 8192`) to prevent rootfs inode exhaustion during desktop package installation.
-5. Executes `./build-docker.sh` and exports compressed image artifacts to `./out/KatoyOS-*.img.xz`.
+2. Injects custom `stage-katoy` sub-stages (packages, branding, desktop, tools, Pi 3 tuning).
+3. Patches `pi-gen` inode density settings (`mke2fs -i 8192`) to prevent rootfs inode exhaustion during desktop package installation.
+4. Executes `./build-docker.sh` and exports compressed image artifacts to `./out/KatoyOS-*.img.xz`.
 
 ### CI/CD Build
-A GitHub Actions workflow is provided in `.github/workflows/build.yml`. It runs automatically on version tags (`v*`) or manual `workflow_dispatch` triggers, producing downloadable build artifacts.
+The GitHub Actions workflow at `.github/workflows/build.yml` runs on version tags (`v*`) or manual `workflow_dispatch` triggers. It installs build dependencies, runs `tools/make-assets.py`, builds the image, and uploads the files from `out/` as a downloadable artifact.
 
 ---
 
@@ -146,19 +151,24 @@ katoyos/
 ├── LICENSE                                      # MIT License
 ├── config                                       # pi-gen build configuration
 ├── build.sh                                     # Automated Docker-based build script
-├── assets/
+├── assets/                                      # Committed brand source and documentation previews
 │   ├── katoyos-brand.png                        # Original 1024x572 branding canvas
 │   ├── katoyos-desktop-preview.png              # Windows 11 style desktop preview screenshot
 │   └── katoyos-welcome-preview.png              # Welcome wizard preview screenshot
 ├── tools/
-│   ├── make-assets.py                           # Derives wallpaper bloom, splash, and icons
+│   ├── make-assets.py                           # Regenerates wallpaper, splash, and icons from committed brand art
 │   ├── make-ui-previews.py                      # Generates desktop and wizard documentation previews
 │   └── test-stage.sh                            # Dry-run stage verification test harness
+├── tests/
+│   └── test_katoy_browser.py                    # Browser URL normalization regression tests
 ├── docs/
 │   ├── DECISIONS.md                             # Architectural and design decision records
-│   └── BUILDING.md                              # Build requirements & WSL2 instructions
+│   ├── BUILDING.md                              # Build requirements & WSL2 instructions
+│   └── TESTING.md                               # Raspberry Pi 3B hardware verification checklist
 ├── .github/
-│   └── workflows/build.yml                      # GitHub Actions automated CI workflow
+│   └── workflows/
+│       ├── build.yml                            # Tag/manual image build workflow
+│       └── ci.yml                               # Repository CI checks
 └── stage-katoy/                                 # Custom pi-gen build stage
     ├── EXPORT_IMAGE
     ├── prerun.sh
@@ -168,7 +178,9 @@ katoyos/
     │   └── files/
     │       ├── lxqt-theme/                      # katoy-win11 QSS stylesheets (panel, runner, notification)
     │       ├── openbox-theme/                   # Katoy-Win11 themerc and XBM caption buttons
-    │       ├── 60-katoy-fonts.conf              # Inter and Segoe UI fontconfig aliasing
+    │       ├── 50-katoy.conf                   # LightDM seat and LXQt session settings
+    │       ├── session.conf                    # LXQt session configuration
+    │       ├── 60-katoy-fonts.conf             # Inter and Segoe UI fontconfig aliasing
     │       ├── greeter.conf                     # LightDM GTK greeter styling
     │       ├── gtk-settings.ini                 # GTK3 dark theme & DMZ-White cursor settings
     │       ├── lxqt.conf                        # LXQt theme, icon theme, and Qt dark palette
@@ -176,14 +188,20 @@ katoyos/
     │       └── pcmanfm-settings.conf             # PCManFM-Qt desktop wallpaper & colors
     ├── 03-tools/                                # Built-in utilities, policies, and launchers
     │   └── files/
-    │       ├── katoy-browser                    # Lightweight web browser with search fallback
-    │       ├── katoy-welcome                    # 5-page setup wizard with progress tracking
+    │       ├── katoy-browser                   # WebEngine browser; execs Falkon if WebEngine is absent
+    │       ├── katoy-browser.desktop           # Browser application launcher
+    │       ├── katoy-welcome                   # 5-page setup wizard with progress tracking
+    │       ├── katoy-welcome.desktop           # Welcome wizard application launcher
+    │       ├── katoy-welcome-autostart.desktop # First-session wizard autostart
     │       ├── katoy-helper                     # Privileged system settings backend
     │       ├── katoy-powerwatch                 # Hardware under-voltage & throttling watchdog
-    │       ├── katoy-update                     # Graphical system updater launcher
-    │       ├── os.katoy.helper.policy           # Polkit privilege separation policy
+    │       ├── katoy-update                    # Graphical system updater launcher
+    │       ├── katoy-update.desktop            # Updater application launcher
+    │       ├── katoy-powerwatch.desktop        # PowerWatch autostart launcher
+    │       ├── katoy-noblank.desktop           # Disable screen blanking autostart
+    │       ├── os.katoy.helper.policy          # Polkit privilege separation policy
     │       └── win11/                           # Shared Windows 11 QSS stylesheet and icons
-    └── 04-pi3/                                  # config.txt (fake-KMS), cmdline.txt, volatile journald, kernel pruning
+    └── 04-pi3/                                 # config.txt (fake-KMS), cmdline.txt, volatile journald, kernel pruning
 ```
 
 ---

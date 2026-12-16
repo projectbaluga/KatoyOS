@@ -1,6 +1,34 @@
 #!/bin/bash
-echo "Updating KatoyOS..."
-sudo apt update && sudo apt full-upgrade -y
-echo
-echo "Done. Restart if the kernel or desktop was updated."
-read -rp "Press Enter to close."
+set -Eeuo pipefail
+
+printf '%s\\n' "Updating KatoyOS..."
+
+if ! command -v apt-get >/dev/null 2>&1; then
+    echo "ERROR: apt-get is not available on this system." >&2
+    exit 1
+fi
+
+if ! sudo -v; then
+    echo "ERROR: administrator authentication failed; no updates were installed." >&2
+    exit 1
+fi
+
+if ! sudo apt-get update; then
+    echo "ERROR: package index refresh failed. Check your network and package sources, then retry." >&2
+    exit 1
+fi
+
+if ! sudo apt-get full-upgrade -y; then
+    echo "ERROR: package upgrade failed. Review the package-manager output before retrying." >&2
+    exit 1
+fi
+
+if [ -e /var/run/reboot-required ]; then
+    echo "Updates installed successfully. A reboot is required."
+else
+    echo "Updates installed successfully. No reboot is currently required."
+fi
+
+if [ -t 0 ]; then
+    read -rp "Press Enter to close. " || true
+fi

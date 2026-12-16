@@ -1,7 +1,7 @@
 #!/bin/bash
 set -Eeuo pipefail
 
-printf '%s\\n' "Updating KatoyOS..."
+printf '%s\n' "Updating KatoyOS..."
 
 if ! command -v apt-get >/dev/null 2>&1; then
     echo "ERROR: apt-get is not available on this system." >&2

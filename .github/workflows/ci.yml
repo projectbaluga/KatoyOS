@@ -24,7 +24,8 @@ jobs:
           bash -n build.sh tools/*.sh stage-katoy/prerun.sh stage-katoy/*/*.sh \
             stage-katoy/03-tools/files/katoy-helper \
             stage-katoy/03-tools/files/katoy-powerwatch \
-            stage-katoy/03-tools/files/katoy-update
+            stage-katoy/03-tools/files/katoy-update \
+            stage-katoy/03-tools/files/katoy-display-power
 
       - name: ShellCheck
         run: |
@@ -39,6 +40,7 @@ jobs:
           python3 -m py_compile \
             stage-katoy/03-tools/files/katoy-welcome \
             stage-katoy/03-tools/files/katoy-browser \
+            stage-katoy/03-tools/files/katoy-control-center \
             tools/make-assets.py \
             tools/make-ui-previews.py
 

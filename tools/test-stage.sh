@@ -161,6 +161,16 @@ fi
 
 # 5. Assert installed tools and files exist with correct modes
 [ -x "$WORK_DIR/usr/bin/katoy-welcome" ] || { echo "FAIL: katoy-welcome missing or not executable"; exit 1; }
+[ -x "$WORK_DIR/usr/bin/katoy-control-center" ] || { echo "FAIL: katoy-control-center missing or not executable"; exit 1; }
+[ -x "$WORK_DIR/usr/bin/katoy-display-power" ] || { echo "FAIL: katoy-display-power missing or not executable"; exit 1; }
+[ -f "$WORK_DIR/usr/share/applications/katoy-control-center.desktop" ] || { echo "FAIL: Control Center launcher missing"; exit 1; }
+[ -f "$WORK_DIR/etc/xdg/autostart/katoy-display-power.desktop" ] || { echo "FAIL: display power autostart entry missing"; exit 1; }
+grep -Fq 'set-ssh)' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-helper" || { echo "FAIL: helper has no set-ssh action"; exit 1; }
+grep -Fq 'systemctl enable --now ssh.service' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-helper" || { echo "FAIL: SSH enable action missing"; exit 1; }
+grep -Fq 'systemctl disable --now ssh.service' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-helper" || { echo "FAIL: SSH disable action missing"; exit 1; }
+grep -Fq 'os.katoy.helper' "$REPO_ROOT/stage-katoy/03-tools/files/os.katoy.helper.policy" || { echo "FAIL: helper Polkit policy missing"; exit 1; }
+grep -Fq 'display.conf' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-display-power" || { echo "FAIL: display power script does not read user config"; exit 1; }
+grep -Fq 'xset dpms' "$REPO_ROOT/stage-katoy/03-tools/files/katoy-display-power" || { echo "FAIL: display power script does not apply DPMS"; exit 1; }
 [ -x "$WORK_DIR/usr/lib/katoyos/helper" ] || { echo "FAIL: katoy-helper missing or not executable"; exit 1; }
 [ -f "$WORK_DIR/etc/xdg/autostart/katoy-noblank.desktop" ] || { echo "FAIL: katoy-noblank.desktop missing"; exit 1; }
 grep -Fq 'xset s 600 dpms 900 1200 1500' "$WORK_DIR/etc/xdg/autostart/katoy-noblank.desktop" || { echo "FAIL: screen saver / DPMS timeout is not configured"; exit 1; }
@@ -223,6 +233,7 @@ done
 
 # Python tools must compile
 python3 -m py_compile "$REPO_ROOT/stage-katoy/03-tools/files/katoy-welcome" "$REPO_ROOT/stage-katoy/03-tools/files/katoy-browser" \
+    "$REPO_ROOT/stage-katoy/03-tools/files/katoy-control-center" \
     || { echo "FAIL: Python tools do not compile"; exit 1; }
 
 # 8. Unit test katoy-powerwatch bitmask decoding and non-spam transitions

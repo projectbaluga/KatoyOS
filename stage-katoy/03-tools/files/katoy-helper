@@ -20,5 +20,12 @@ case "${1:-}" in
 		kb="${2:-}"
 		[[ "$kb" =~ ^[a-z0-9_]+$ ]] || { echo "bad layout" >&2; exit 1; }
 		localectl set-x11-keymap "$kb" ;;
+	set-ssh)
+		state="${2:-}"
+		case "$state" in
+			on) systemctl enable --now ssh.service ;;
+			off) systemctl disable --now ssh.service ;;
+			*) echo "bad SSH state" >&2; exit 1 ;;
+		esac ;;
 	*) echo "unknown action" >&2; exit 2 ;;
 esac

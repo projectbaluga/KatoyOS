@@ -1,0 +1,397 @@
+#!/usr/bin/env python3
+"""KatoyOS Control Center: user-facing system settings and Raspberry Pi health."""
+import configparser
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from PyQt6.QtCore import QTimer
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import (
+    QApplication, QCheckBox, QComboBox, QFormLayout, QGroupBox, QHBoxLayout,
+    QLabel, QLineEdit, QMessageBox, QPushButton, QSpinBox, QTabWidget,
+    QVBoxLayout, QWidget,
+)
+
+HELPER = ["/usr/bin/pkexec", "/usr/lib/katoyos/helper"]
+STYLE = Path("/usr/share/katoyos/win11/katoy-win11.qss")
+DISPLAY_CONFIG = Path.home() / ".config/katoyos/display.conf"
+THERMAL = Path("/sys/class/thermal/thermal_zone0/temp")
+THROTTLED = Path("/sys/devices/platform/soc/soc:firmware/get_throttled")
+
+
+def run(command, stdin=None):
+    try:
+        result = subprocess.run(command, input=stdin, text=True, capture_output=True, timeout=30)
+        return result.returncode == 0, (result.stderr or result.stdout).strip()
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, str(exc)
+
+
+def output(command):
+    ok, value = run(command)
+    return value if ok else ""
+
+
+def helper(action, value=None, stdin=None):
+    args = HELPER + [action]
+    if value is not None:
+        args.append(value)
+    return run(args, stdin=stdin)
+
+
+def read_text(path):
+    try:
+        return Path(path).read_text().strip()
+    except (OSError, ValueError):
+        return ""
+
+
+def country_items():
+    items = []
+    path = Path("/usr/share/zoneinfo/iso3166.tab")
+    for line in path.read_text(errors="ignore").splitlines() if path.exists() else []:
+        if line and not line.startswith("#") and "\t" in line:
+            code, name = line.split("\t", 1)
+            items.append((name, code))
+    return sorted(items)
+
+
+def keyboard_items():
+    items, collecting = [], False
+    path = Path("/usr/share/X11/xkb/rules/base.lst")
+    for line in path.read_text(errors="ignore").splitlines() if path.exists() else []:
+        if line.startswith("! layout"):
+            collecting = True
+            continue
+        if collecting and line.startswith("!"):
+            break
+        if collecting and line.strip():
+            code, _, name = line.strip().partition(" ")
+            items.append((name.strip(), code))
+    return sorted(items)
+
+
+def human_bytes(value):
+    amount = float(value)
+    for unit in ("B", "KiB", "MiB", "GiB"):
+        if amount < 1024 or unit == "GiB":
+            return f"{amount:.1f} {unit}"
+        amount /= 1024
+    return f"{amount:.1f} GiB"
+
+
+def throttling_status():
+    raw = read_text(THROTTLED)
+    if not raw:
+        raw = output(["vcgencmd", "get_throttled"]).partition("=")[2]
+    raw = raw.strip().lower()
+    try:
+        value = int(raw, 0) if raw.startswith("0x") else int(raw, 16)
+    except ValueError:
+        return "Unavailable"
+    flags = []
+    if value & 0x1:
+        flags.append("under-voltage active")
+    if value & 0x10000:
+        flags.append("under-voltage occurred")
+    if value & (0x4 | 0x8):
+        flags.append("thermal throttling active")
+    if value & (0x40000 | 0x80000):
+        flags.append("thermal throttling occurred")
+    return ", ".join(flags) if flags else "No throttling flags"
+
+
+def memory_status():
+    values = {}
+    for line in read_text("/proc/meminfo").splitlines():
+        key, _, rest = line.partition(":")
+        fields = rest.split()
+        if fields:
+            values[key] = int(fields[0]) * 1024
+    total, available = values.get("MemTotal", 0), values.get("MemAvailable", 0)
+    if not total:
+        return "Unavailable"
+    used = total - available
+    return f"{human_bytes(used)} used / {human_bytes(total)} total ({used * 100 // total}%)"
+
+
+def zram_status():
+    ok, value = run(["zramctl", "--noheadings", "--bytes", "--output", "DISKSIZE,DATA,COMPR,TOTAL"])
+    if ok and value:
+        return " | ".join(value.split())
+    size = read_text("/sys/block/zram0/disksize")
+    if size.isdigit() and int(size):
+        return f"{human_bytes(size)} configured"
+    return "Not configured"
+
+
+def load_display_config():
+    parser = configparser.ConfigParser()
+    if DISPLAY_CONFIG.exists():
+        try:
+            parser.read(DISPLAY_CONFIG)
+        except configparser.Error:
+            pass
+    section = parser["display"] if parser.has_section("display") else {}
+    def integer(key, default):
+        try:
+            return max(0, min(86400, int(section.get(key, default))))
+        except (TypeError, ValueError):
+            return default
+    return {
+        "screen_saver": section.get("screen_saver", "true").lower() == "true",
+        "blank_timeout": integer("blank_timeout", 600),
+        "dpms": section.get("dpms", "true").lower() == "true",
+        "standby": integer("standby", 900),
+        "suspend": integer("suspend", 1200),
+        "off": integer("off", 1500),
+    }
+
+
+class ControlCenter(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("KatoyOS Control Center")
+        self.setWindowIcon(QIcon.fromTheme("preferences-system"))
+        self.resize(760, 580)
+        tabs = QTabWidget()
+        tabs.addTab(self.system_page(), "System settings")
+        tabs.addTab(self.health_page(), "Health")
+        tabs.addTab(self.display_page(), "Display & power")
+        tabs.addTab(self.services_page(), "Services")
+        layout = QVBoxLayout(self)
+        title = QLabel("KatoyOS Control Center")
+        title.setObjectName("title")
+        subtitle = QLabel("Manage your Pi without opening a terminal.")
+        subtitle.setObjectName("body")
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+        layout.addWidget(tabs, 1)
+
+    def system_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        form = QFormLayout()
+        self.timezone = QComboBox()
+        self.timezone.addItem("(keep current)", "")
+        current = output(["timedatectl", "show", "-p", "Timezone", "--value"])
+        for zone in output(["timedatectl", "list-timezones"]).splitlines():
+            self.timezone.addItem(zone, zone)
+        if current:
+            index = self.timezone.findData(current)
+            if index >= 0:
+                self.timezone.setCurrentIndex(index)
+        self.keyboard = QComboBox()
+        self.keyboard.addItem("(keep current)", "")
+        current_layout = output(["setxkbmap", "-query"])
+        match = re.search(r"^layout:\s*(\S+)", current_layout, re.M)
+        for name, code in keyboard_items():
+            self.keyboard.addItem(f"{name} [{code}]", code)
+        if match:
+            index = self.keyboard.findData(match.group(1).split(",")[0])
+            if index >= 0:
+                self.keyboard.setCurrentIndex(index)
+        self.wifi_country = QComboBox()
+        self.wifi_country.addItem("(keep current)", "")
+        for name, code in country_items():
+            self.wifi_country.addItem(f"{name} ({code})", code)
+        form.addRow("Time zone", self.timezone)
+        form.addRow("Keyboard layout", self.keyboard)
+        form.addRow("Wi-Fi country", self.wifi_country)
+        group = QGroupBox("Region and input")
+        group.setLayout(form)
+        layout.addWidget(group)
+
+        passwords = QFormLayout()
+        self.password1, self.password2 = QLineEdit(), QLineEdit()
+        for field in (self.password1, self.password2):
+            field.setEchoMode(QLineEdit.EchoMode.Password)
+        passwords.addRow("New account password", self.password1)
+        passwords.addRow("Repeat password", self.password2)
+        pw_group = QGroupBox("Account password")
+        pw_group.setLayout(passwords)
+        layout.addWidget(pw_group)
+        apply_button = QPushButton("Apply system settings")
+        apply_button.setObjectName("accent")
+        apply_button.clicked.connect(self.apply_system)
+        layout.addWidget(apply_button)
+        layout.addStretch()
+        return page
+
+    def apply_system(self):
+        password = self.password1.text()
+        if password or self.password2.text():
+            if password != self.password2.text() or len(password) < 8:
+                QMessageBox.warning(self, "Password", "Passwords must match and be at least 8 characters.")
+                return
+        changes = (
+            ("set-timezone", self.timezone.currentData()),
+            ("set-keyboard", self.keyboard.currentData()),
+            ("set-wifi-country", self.wifi_country.currentData()),
+        )
+        errors = []
+        for action, value in changes:
+            if value:
+                ok, message = helper(action, value)
+                if not ok:
+                    errors.append(f"{action}: {message}")
+                elif action == "set-keyboard":
+                    run(["setxkbmap", value])
+        if password:
+            ok, message = helper("set-password", stdin=password + "\n")
+            if not ok:
+                errors.append(f"set-password: {message}")
+        self.password1.clear()
+        self.password2.clear()
+        if errors:
+            QMessageBox.warning(self, "Settings not fully applied", "\n".join(errors))
+        else:
+            QMessageBox.information(self, "System settings", "Selected settings were applied.")
+
+    def health_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        self.health_values = {}
+        for key, title in (
+            ("temperature", "CPU temperature"),
+            ("throttling", "Power / throttling"),
+            ("memory", "Memory"),
+            ("zram", "zram swap"),
+        ):
+            row = QHBoxLayout()
+            label = QLabel(title)
+            label.setMinimumWidth(190)
+            value = QLabel("Reading…")
+            value.setWordWrap(True)
+            self.health_values[key] = value
+            row.addWidget(label)
+            row.addWidget(value, 1)
+            layout.addLayout(row)
+        refresh = QPushButton("Refresh now")
+        refresh.clicked.connect(self.refresh_health)
+        layout.addWidget(refresh)
+        layout.addStretch()
+        self.refresh_health()
+        self.health_timer = QTimer(self)
+        self.health_timer.timeout.connect(self.refresh_health)
+        self.health_timer.start(5000)
+        return page
+
+    def refresh_health(self):
+        temp = read_text(THERMAL)
+        temperature = f"{int(temp) / 1000:.1f} °C" if temp.isdigit() else "Unavailable"
+        values = {
+            "temperature": temperature,
+            "throttling": throttling_status(),
+            "memory": memory_status(),
+            "zram": zram_status(),
+        }
+        for key, value in values.items():
+            self.health_values[key].setText(value)
+
+    def display_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        values = load_display_config()
+        self.screen_enabled = QCheckBox("Enable screen blanking / screen saver")
+        self.screen_enabled.setChecked(values["screen_saver"])
+        self.blank_timeout = QSpinBox()
+        self.blank_timeout.setRange(1, 86400)
+        self.blank_timeout.setSuffix(" seconds")
+        self.blank_timeout.setValue(max(1, values["blank_timeout"]))
+        self.dpms_enabled = QCheckBox("Enable display power management (DPMS)")
+        self.dpms_enabled.setChecked(values["dpms"])
+        self.dpms = []
+        form = QFormLayout()
+        form.addRow("Blank after", self.blank_timeout)
+        for title, key in (("Standby after", "standby"), ("Suspend after", "suspend"), ("Power off after", "off")):
+            spin = QSpinBox()
+            spin.setRange(0, 86400)
+            spin.setSuffix(" seconds")
+            spin.setValue(values[key])
+            self.dpms.append(spin)
+            form.addRow(title, spin)
+        group = QGroupBox("Timeouts")
+        group.setLayout(form)
+        layout.addWidget(self.screen_enabled)
+        layout.addWidget(self.dpms_enabled)
+        layout.addWidget(group)
+        note = QLabel("Changes are saved in ~/.config/katoyos/display.conf and applied to this X11 session. "
+                      "The same settings are restored at the next desktop login.")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        save = QPushButton("Save and apply")
+        save.setObjectName("accent")
+        save.clicked.connect(self.save_display)
+        layout.addWidget(save)
+        layout.addStretch()
+        return page
+
+    def save_display(self):
+        values = {
+            "screen_saver": str(self.screen_enabled.isChecked()).lower(),
+            "blank_timeout": str(self.blank_timeout.value()),
+            "dpms": str(self.dpms_enabled.isChecked()).lower(),
+            "standby": str(self.dpms[0].value()),
+            "suspend": str(self.dpms[1].value()),
+            "off": str(self.dpms[2].value()),
+        }
+        DISPLAY_CONFIG.parent.mkdir(parents=True, exist_ok=True)
+        parser = configparser.ConfigParser()
+        parser["display"] = values
+        with DISPLAY_CONFIG.open("w") as stream:
+            parser.write(stream)
+        ok, message = run(["/usr/bin/katoy-display-power"])
+        if ok:
+            QMessageBox.information(self, "Display settings", "Settings saved and applied.")
+        else:
+            QMessageBox.warning(self, "Display settings", message or "Settings saved; xset could not apply them.")
+
+    def services_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        group = QGroupBox("Secure Shell (SSH)")
+        form = QVBoxLayout(group)
+        self.ssh_status = QLabel()
+        self.refresh_ssh()
+        form.addWidget(self.ssh_status)
+        buttons = QHBoxLayout()
+        enable = QPushButton("Enable SSH")
+        disable = QPushButton("Disable SSH")
+        enable.clicked.connect(lambda: self.set_ssh("on"))
+        disable.clicked.connect(lambda: self.set_ssh("off"))
+        buttons.addWidget(enable)
+        buttons.addWidget(disable)
+        form.addLayout(buttons)
+        layout.addWidget(group)
+        note = QLabel("Enabling SSH starts the service now and at boot. Disabling SSH stops it and "
+                      "prevents it from starting automatically. Administrator authentication is required.")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        layout.addStretch()
+        return page
+
+    def refresh_ssh(self):
+        active = output(["systemctl", "is-active", "ssh.service"]) or "unknown"
+        enabled = output(["systemctl", "is-enabled", "ssh.service"]) or "unknown"
+        if hasattr(self, "ssh_status"):
+            self.ssh_status.setText(f"SSH service: {active} · startup: {enabled}")
+
+    def set_ssh(self, state):
+        ok, message = helper("set-ssh", state)
+        if not ok:
+            QMessageBox.warning(self, "SSH service", message or "Could not change SSH service state.")
+        else:
+            self.refresh_ssh()
+            QMessageBox.information(self, "SSH service", f"SSH has been turned {state}.")
+
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    if STYLE.exists():
+        app.setStyleSheet(STYLE.read_text())
+    window = ControlCenter()
+    window.show()
+    sys.exit(app.exec())

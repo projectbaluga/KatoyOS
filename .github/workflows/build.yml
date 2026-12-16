@@ -10,6 +10,8 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 300
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -34,3 +36,14 @@ jobs:
           name: KatoyOS-Image
           path: out/*
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          files: out/*
+          fail_on_unmatched_files: true
+          prerelease: false
+          generate_release_notes: true

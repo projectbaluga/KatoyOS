@@ -79,6 +79,12 @@ export ROOTFS_DIR="$WORK_DIR"
 export FIRST_USER_NAME="katoy"
 export KATOY_PRUNE_KERNELS=1
 
+echo "=== Running package configuration stage ==="
+(
+    cd "$REPO_ROOT/stage-katoy/00-packages"
+    ./01-run.sh
+)
+
 echo "=== Running sub-stages ==="
 for stage in 01-branding 02-desktop 03-tools 04-pi3; do
     echo "Running $stage/00-run.sh..."
@@ -157,12 +163,32 @@ fi
 [ -x "$WORK_DIR/usr/bin/katoy-welcome" ] || { echo "FAIL: katoy-welcome missing or not executable"; exit 1; }
 [ -x "$WORK_DIR/usr/lib/katoyos/helper" ] || { echo "FAIL: katoy-helper missing or not executable"; exit 1; }
 [ -f "$WORK_DIR/etc/xdg/autostart/katoy-noblank.desktop" ] || { echo "FAIL: katoy-noblank.desktop missing"; exit 1; }
+grep -Fq 'xset s 600 dpms 900 1200 1500' "$WORK_DIR/etc/xdg/autostart/katoy-noblank.desktop" || { echo "FAIL: screen saver / DPMS timeout is not configured"; exit 1; }
+if grep -Eq 'xset .*s off|-dpms|s noblank' "$WORK_DIR/etc/xdg/autostart/katoy-noblank.desktop"; then
+    echo "FAIL: screen blanking or DPMS is still being disabled"
+    exit 1
+fi
+
+# 5a. Assert unattended-upgrades is installed and periodic updates are enabled.
+AUTO_UPGRADES="$WORK_DIR/etc/apt/apt.conf.d/20auto-upgrades"
+[ -f "$AUTO_UPGRADES" ] || { echo "FAIL: 20auto-upgrades config missing"; exit 1; }
+grep -Fq 'APT::Periodic::Update-Package-Lists "1";' "$AUTO_UPGRADES" || { echo "FAIL: APT package-list refresh is not enabled"; exit 1; }
+grep -Fq 'APT::Periodic::Unattended-Upgrade "1";' "$AUTO_UPGRADES" || { echo "FAIL: unattended upgrades are not enabled"; exit 1; }
+grep -qx 'unattended-upgrades' "$REPO_ROOT/stage-katoy/00-packages/00-packages-nr" || { echo "FAIL: unattended-upgrades is not a required package"; exit 1; }
+
+# 5b. Assert the Pi stage installs rpi-swap when absent and enables its service.
+PI3_STAGE="$REPO_ROOT/stage-katoy/04-pi3/00-run.sh"
+grep -Fq 'dpkg-query -W' "$PI3_STAGE" && grep -Fq 'rpi-swap 2>/dev/null' "$PI3_STAGE" || { echo "FAIL: Pi stage does not check rpi-swap installation"; exit 1; }
+grep -Fq 'apt-get install -y --no-install-recommends rpi-swap' "$PI3_STAGE" || { echo "FAIL: Pi stage does not install missing rpi-swap"; exit 1; }
+[ -f "$WORK_DIR/etc/rpi/swap.conf.d/10-katoyos.conf" ] || { echo "FAIL: rpi-swap configuration missing"; exit 1; }
+grep -Fq 'Mechanism=zram+file' "$WORK_DIR/etc/rpi/swap.conf.d/10-katoyos.conf" || { echo "FAIL: rpi-swap is not configured for zram"; exit 1; }
+grep -Fq '/usr/lib/systemd/system-generators/rpi-swap-generator' "$PI3_STAGE" || { echo "FAIL: Pi stage does not verify the rpi-swap systemd generator"; exit 1; }
 [ -f "$WORK_DIR/usr/share/backgrounds/katoyos/default.png" ] || { echo "FAIL: wallpaper missing"; exit 1; }
 [ -f "$WORK_DIR/usr/share/icons/hicolor/scalable/apps/katoyos.svg" ] || { echo "FAIL: katoyos.svg missing"; exit 1; }
 
 # 6. Assert new runtime packages exist in package list
 PKGS_FILE="$REPO_ROOT/stage-katoy/00-packages/00-packages-nr"
-for pkg in "dbus-x11" "accountsservice" "x11-xserver-utils"; do
+for pkg in "dbus-x11" "accountsservice" "x11-xserver-utils" "unattended-upgrades"; do
     if ! grep -q "^$pkg$" "$PKGS_FILE"; then
         echo "FAIL: Package $pkg missing from $PKGS_FILE"
         exit 1

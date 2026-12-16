@@ -52,9 +52,10 @@ KatoyOS delivers a responsive, zero-configuration out-of-the-box desktop experie
 - **Privilege Separation (`katoy-helper` + Polkit):** Administrative tasks configured in the Welcome wizard use a dedicated, strictly validated helper binary controlled by Polkit authorization policies (`os.katoy.helper`), avoiding the safety risks of running complex GUIs as root.
 - **Hardware Watchdog (`katoy-powerwatch`):** Actively monitors hardware status registers (`/sys/devices/platform/soc/soc:firmware/get_throttled`) to issue desktop notifications upon detecting power supply drops (under-voltage) or thermal throttling.
 - **Lightweight Web Browsing (`katoy-browser`):** Uses PyQt6 WebEngine when available. Without QtWebEngine, it launches Falkon via `exec` or exits with an installation hint if Falkon is unavailable. The internal `QTextBrowser` fallback implementation is currently unreachable.
+- **Desktop Essentials:** Includes Blueman for Bluetooth devices, Xarchiver for archive handling, Screengrab for screenshots (also pinned to the taskbar), qpdfview for PDFs, and Light Locker for session locking. These are lightweight native desktop utilities rather than a full productivity suite.
 - **HDMI & Display Reliability:** Configured with fake-KMS (`vc4-fkms-v3d`) and forced 1080p HDMI modes in `config.txt` to eliminate black screens and display sync issues on Raspberry Pi 3B hardware.
 - **SD-Card Resilience:** System logs configured to RAM-only (`Storage=volatile` with `32M` ceiling in `journald`), combined with zram compressed swap (`rpi-swap`), significantly reducing physical flash wear.
-- **Updates (`katoy-update`):** Includes a one-click graphical terminal updater. `unattended-upgrades` is attempted as a best-effort optional package install; KatoyOS does not currently provide custom unattended-upgrades configuration.
+- **Updates (`katoy-update`):** Includes a one-click graphical terminal updater. `unattended-upgrades` is a required package, with APT periodic package-list refreshes and unattended upgrades enabled by the system configuration.
 
 ---
 
@@ -74,6 +75,7 @@ KatoyOS delivers a responsive, zero-configuration out-of-the-box desktop experie
 | **Default Locale & Timezone** | `en_US.UTF-8`, Keyboard: `us`, Timezone: `UTC` |
 | **Audio Stack** | PipeWire with WirePlumber and Pavucontrol-Qt |
 | **Network Manager** | NetworkManager + `nm-tray` with `nmtui` integration |
+| **Desktop Utilities** | Blueman, Xarchiver, Screengrab, qpdfview, and Light Locker |
 
 ---
 
